@@ -27,14 +27,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Copy images
-        run: mkdir build && cp -R slides/img build/img && cp -R slides/themes build/themes
+        run: mkdir -p build && cp -R slides/img build/img && cp -R slides/themes build/themes
 
       - name: Marp Build (README)
         uses: docker://marpteam/marp-cli:latest
         with:
-          args: --theme-set slides/themes -o build/index.html --html -- slides/Slides.md
+          args: --theme-set slides/themes -o build/Slides.html --html -- slides/Slides.md
         env:
           MARP_USER: root:root
+      - name: Make standalone HTML with htmlimgembedder
+        run: |
+          # Run htmlimgembedder container to embed images into a standalone HTML
+          docker run --rm -v "${{ github.workspace }}/build:/home/uv-example-user/src/mnt" amolgupta87/html-img-embedder:latest uv run html_img_embedder.py mnt/Slides.html mnt/Slides_standAlone.html
+      - name: Publish standalone as index.html
+        run: |
+          # Copy the standalone slides to index.html so GitHub Pages serves it
+          if [ -f build/Slides_standAlone.html ]; then
+            cp -f build/Slides_standAlone.html build/index.html
+            echo "Copied Slides_standAlone.html -> build/index.html"
+          else
+            echo "Error: build/Slides_standAlone.html not found; failing the job"
+            exit 1
+          fi
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
